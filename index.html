@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seenlee · 游戏设计与系统开发</title>
+<meta name="description" content="Seenlee 的游戏设计作品集：叙事分支、卡牌数值、Roguelite 系统设计">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;700;900&family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#1B2420;
+    --ink-2:#222E28;
+    --ink-3:#2B3830;
+    --paper:#EDE6D6;
+    --paper-2:#E2D9C4;
+    --seal:#A13D2D;
+    --seal-dim:#7D2F22;
+    --brass:#B8934A;
+    --blue:#3C5A73;
+    --charcoal:#2A2622;
+    --cream:#EDE6D6;
+    --line: rgba(237,230,214,0.14);
+    --line-paper: rgba(42,38,34,0.14);
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--ink);
+    color:var(--cream);
+    font-family:"Noto Sans SC", sans-serif;
+    line-height:1.6;
+    overflow-x:hidden;
+  }
+  ::selection{background:var(--seal);color:var(--paper);}
+
+  h1,h2,h3{
+    font-family:"Noto Serif SC", serif;
+    font-weight:900;
+    letter-spacing:0.01em;
+  }
+  .eyebrow{
+    font-family:"JetBrains Mono", monospace;
+    font-size:0.75rem;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    color:var(--brass);
+  }
+  a{color:inherit;text-decoration:none;}
+  .container{max-width:1080px;margin:0 auto;padding:0 32px;}
+  section{position:relative;}
+
+  /* reveal on scroll */
+  .reveal{opacity:0;transform:translateY(24px);transition:opacity .7s ease, transform .7s ease;}
+  .reveal.in{opacity:1;transform:translateY(0);}
+  @media (prefers-reduced-motion: reduce){
+    .reveal{opacity:1;transform:none;transition:none;}
+    html{scroll-behavior:auto;}
+  }
+
+  /* ---------- NAV ---------- */
+  header.nav{
+    position:fixed;top:0;left:0;right:0;z-index:100;
+    padding:20px 32px;
+    display:flex;justify-content:space-between;align-items:center;
+    background:linear-gradient(to bottom, rgba(27,36,32,0.92), rgba(27,36,32,0));
+    backdrop-filter:blur(2px);
+  }
+  .nav-mark{
+    font-family:"Noto Serif SC", serif;
+    font-weight:900;font-size:1.05rem;
+    display:flex;align-items:center;gap:10px;
+  }
+  .nav-mark .chop{
+    width:26px;height:26px;border-radius:4px;
+    background:var(--seal);
+    display:flex;align-items:center;justify-content:center;
+    font-family:"Noto Serif SC",serif;font-size:0.85rem;color:var(--paper);
+    transform:rotate(-4deg);
+  }
+  nav.links{display:flex;gap:36px;font-size:0.92rem;}
+  nav.links a{
+    position:relative;color:var(--cream);opacity:0.7;
+    transition:opacity .25s ease;
+  }
+  nav.links a:hover{opacity:1;}
+  nav.links a.active{opacity:1;color:var(--brass);}
+  nav.links a.active::after{
+    content:"";position:absolute;left:0;right:0;bottom:-8px;height:2px;background:var(--brass);
+  }
+  .nav-toggle{display:none;background:none;border:none;color:var(--cream);font-size:1.4rem;cursor:pointer;}
+
+  @media (max-width:760px){
+    nav.links{
+      position:fixed;top:0;right:-100%;height:100vh;width:70%;
+      background:var(--ink-2);flex-direction:column;justify-content:center;
+      padding:32px;transition:right .35s ease;gap:28px;
+    }
+    nav.links.open{right:0;}
+    .nav-toggle{display:block;}
+  }
+
+  /* ---------- HERO ---------- */
+  .hero{
+    min-height:100vh;display:flex;flex-direction:column;justify-content:center;
+    padding:120px 32px 80px;position:relative;
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(184,147,74,0.12), transparent 60%),
+      radial-gradient(ellipse 700px 500px at 100% 10%, rgba(60,90,115,0.14), transparent 60%),
+      var(--ink);
+  }
+  .hero::before{
+    /* faint felt-table grid texture */
+    content:"";position:absolute;inset:0;
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size:64px 64px;
+    mask-image:radial-gradient(ellipse 60% 50% at 50% 30%, black, transparent);
+    opacity:0.5;
+  }
+  .hero-inner{max-width:900px;margin:0 auto;width:100%;position:relative;}
+  .hero .eyebrow{margin-bottom:18px;display:block;}
+  .hero h1{
+    font-size:clamp(2.6rem, 7vw, 5.2rem);
+    line-height:1.02;
+    color:var(--paper);
+  }
+  .hero h1 .accent{color:var(--brass);}
+  .hero p.role{
+    margin-top:22px;font-size:clamp(1.05rem,2vw,1.3rem);
+    color:var(--cream);opacity:0.85;max-width:560px;
+  }
+  .hero-meta{
+    margin-top:44px;display:flex;gap:40px;flex-wrap:wrap;
+  }
+  .hero-meta div{font-family:"JetBrains Mono",monospace;font-size:0.8rem;color:var(--cream);opacity:0.65;}
+  .hero-meta strong{display:block;font-family:"Noto Sans SC",sans-serif;font-size:0.95rem;color:var(--paper);opacity:1;margin-top:4px;}
+
+  .stamp{
+    position:absolute;right:0;bottom:-10px;
+    border:2px solid var(--seal);color:var(--seal);
+    font-family:"Noto Serif SC",serif;font-weight:700;
+    padding:8px 16px;border-radius:6px;
+    transform:rotate(-6deg);
+    font-size:0.78rem;letter-spacing:0.12em;
+    opacity:0.85;
+  }
+  @media (max-width:600px){ .stamp{position:static;display:inline-block;margin-top:28px;} }
+
+  .scroll-cue{
+    position:absolute;bottom:36px;left:32px;
+    font-family:"JetBrains Mono",monospace;font-size:0.72rem;
+    color:var(--cream);opacity:0.5;
+    display:flex;align-items:center;gap:8px;
+  }
+  .scroll-cue::before{content:"↓";animation:bob 1.6s ease-in-out infinite;}
+  @keyframes bob{0%,100%{transform:translateY(0);}50%{transform:translateY(6px);}}
+
+  /* ---------- ABOUT ---------- */
+  .about{
+    background:var(--paper);color:var(--charcoal);
+    padding:120px 0;
+  }
+  .about-grid{
+    display:grid;grid-template-columns:1.3fr 1fr;gap:64px;align-items:start;
+  }
+  .about h2{font-size:clamp(1.8rem,4vw,2.6rem);color:var(--charcoal);margin-bottom:24px;}
+  .about p{font-size:1.02rem;color:var(--charcoal);opacity:0.85;max-width:52ch;}
+  .about p + p{margin-top:16px;}
+  .toolcard{
+    background:var(--paper-2);border:1px solid var(--line-paper);border-radius:10px;
+    padding:28px;
+  }
+  .toolcard .eyebrow{color:var(--seal);margin-bottom:14px;display:block;}
+  .tag-row{display:flex;flex-wrap:wrap;gap:8px;}
+  .tag{
+    font-family:"JetBrains Mono",monospace;font-size:0.76rem;
+    padding:6px 12px;border-radius:999px;border:1px solid var(--line-paper);
+    color:var(--charcoal);opacity:0.85;
+  }
+  @media (max-width:760px){ .about-grid{grid-template-columns:1fr;} }
+
+  /* ---------- SKILLS ---------- */
+  .skills{background:var(--ink);padding:110px 0;}
+  .skills h2{color:var(--paper);font-size:clamp(1.8rem,4vw,2.6rem);margin-bottom:12px;}
+  .skills .eyebrow{margin-bottom:14px;display:block;}
+  .skills-sub{color:var(--cream);opacity:0.6;max-width:60ch;margin-bottom:48px;}
+  .skill-grid{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1px;
+    background:var(--line);border:1px solid var(--line);
+  }
+  .skill-cell{
+    background:var(--ink);padding:28px;
+  }
+  .skill-cell h3{
+    font-family:"Noto Sans SC",sans-serif;font-weight:700;font-size:1rem;
+    color:var(--brass);margin-bottom:12px;
+  }
+  .skill-cell ul{list-style:none;font-size:0.88rem;color:var(--cream);opacity:0.75;}
+  .skill-cell li{padding:3px 0;}
+  .skill-cell li::before{content:"— ";opacity:0.5;}
+
+  /* ---------- PROJECTS (signature: 手牌) ---------- */
+  .projects{background:var(--paper);color:var(--charcoal);padding:120px 0 140px;}
+  .projects h2{font-size:clamp(1.8rem,4vw,2.6rem);}
+  .projects .eyebrow{color:var(--seal);margin-bottom:14px;display:block;}
+  .projects-sub{opacity:0.65;max-width:60ch;margin-bottom:56px;}
+
+  .hand{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:28px;
+  }
+  @media (max-width:900px){ .hand{grid-template-columns:1fr;max-width:420px;margin:0 auto;} }
+
+  .card{
+    perspective:1400px;height:400px;
+  }
+  .card-inner{
+    position:relative;width:100%;height:100%;
+    transform-style:preserve-3d;
+    transition:transform .6s cubic-bezier(.2,.8,.2,1);
+  }
+  .card.flipped .card-inner,
+  .card:hover .card-inner{transform:rotateY(180deg);}
+
+  .card-face{
+    position:absolute;inset:0;backface-visibility:hidden;
+    border-radius:14px;border:1px solid var(--line-paper);
+    display:flex;flex-direction:column;
+    padding:24px;
+  }
+  .card-front{
+    background:var(--ink);color:var(--paper);
+    justify-content:space-between;
+    background-image:radial-gradient(circle at 30% 20%, rgba(184,147,74,0.14), transparent 55%);
+  }
+  .card-corner{
+    display:flex;justify-content:space-between;align-items:flex-start;
+    font-family:"JetBrains Mono",monospace;
+  }
+  .card-corner .rank{font-size:1.1rem;font-weight:700;color:var(--brass);}
+  .card-corner .suit{
+    width:34px;height:34px;border-radius:6px;
+    background:var(--seal);color:var(--paper);
+    display:flex;align-items:center;justify-content:center;
+    font-family:"Noto Serif SC",serif;font-weight:700;font-size:1rem;
+    transform:rotate(-3deg);
+  }
+  .card-mid{text-align:center;}
+  .card-mid h3{font-size:1.35rem;line-height:1.25;color:var(--paper);}
+  .card-tagline{
+    font-size:0.85rem;color:var(--cream);opacity:0.6;text-align:center;
+  }
+  .card-hint{
+    font-family:"JetBrains Mono",monospace;font-size:0.7rem;
+    text-align:center;opacity:0.4;letter-spacing:0.08em;
+  }
+
+  .card-back{
+    background:var(--paper-2);color:var(--charcoal);
+    transform:rotateY(180deg);
+    justify-content:space-between;
+  }
+  .card-back h4{font-family:"Noto Serif SC",serif;font-size:1.15rem;margin-bottom:10px;}
+  .card-back p{font-size:0.86rem;opacity:0.85;flex:1;}
+  .card-back .tag-row{margin-top:auto;}
+  .card-back .tag{border-color:var(--line-paper);}
+
+  /* ---------- CONTACT ---------- */
+  .contact{
+    background:var(--ink-2);padding:120px 0 80px;text-align:center;position:relative;
+  }
+  .contact h2{color:var(--paper);font-size:clamp(1.8rem,5vw,3rem);}
+  .contact p{color:var(--cream);opacity:0.7;max-width:48ch;margin:18px auto 40px;}
+  .contact-links{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;}
+  .btn{
+    font-family:"JetBrains Mono",monospace;font-size:0.85rem;
+    padding:14px 26px;border-radius:8px;border:1px solid var(--line);
+    display:inline-flex;align-items:center;gap:8px;
+    transition:border-color .2s ease, color .2s ease, background .2s ease;
+  }
+  .btn.primary{background:var(--brass);color:var(--ink);border-color:var(--brass);}
+  .btn.primary:hover{background:#cba55c;}
+  .btn.ghost{color:var(--cream);}
+  .btn.ghost:hover{border-color:var(--brass);color:var(--brass);}
+
+  footer{
+    padding:32px;text-align:center;
+    font-family:"JetBrains Mono",monospace;font-size:0.72rem;
+    color:var(--cream);opacity:0.4;background:var(--ink-2);
+  }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-mark"><span class="chop">局</span>Seenlee</div>
+  <button class="nav-toggle" id="navToggle" aria-label="打开菜单">☰</button>
+  <nav class="links" id="navLinks">
+    <a href="#about" data-nav>关于</a>
+    <a href="#skills" data-nav>技能</a>
+    <a href="#projects" data-nav>作品</a>
+    <a href="#contact" data-nav>联系</a>
+  </nav>
+</header>
+
+<!-- ============ HERO ============ -->
+<section class="hero" id="hero">
+  <div class="hero-inner">
+    <span class="eyebrow">GAME DESIGNER · SYSTEMS &amp; NARRATIVE</span>
+    <h1>把规则<br>写成<span class="accent">故事</span>。</h1>
+    <p class="role">Seenlee，游戏设计与开发者 —— 专注叙事分支结构、卡牌数值系统与 Roguelite 玩法设计。<br>
+      <!-- [替换] 一句更具体的自我定位，比如擅长的品类或代表方法论 --></p>
+    <div class="hero-meta">
+      <div>现阶段<strong>谍战题材 AVG · 二战背景</strong></div>
+      <div>在研<strong>卡牌 Roguelite · 麻将牌型算法</strong></div>
+      <div>工具<strong>Unity · Excel 数值 · Draw.io</strong></div>
+    </div>
+  </div>
+  <div class="stamp">作品集 · 2026</div>
+  <div class="scroll-cue">SCROLL</div>
+</section>
+
+<!-- ============ ABOUT ============ -->
+<section class="about" id="about">
+  <div class="container about-grid">
+    <div class="reveal">
+      <span class="eyebrow" style="color:var(--seal)">关于</span>
+      <h2>设计师笔记</h2>
+      <p><!-- [替换] 真实简介：背景、经历、擅长方向 -->
+        我在系统设计与叙事结构之间来回切换：一边为 AVG 搭建分支路线与双模式存档，一边为卡牌游戏打磨数值曲线与集邮式养成系统。
+        习惯用流程图和电子表格把模糊的"好玩"拆解成可验证的规则。</p>
+      <p>目前团队规模不大，因此设计、前后端与跨平台适配（Mac / Windows / Steam Deck）常常一个人从头跟到尾。</p>
+    </div>
+    <div class="toolcard reveal">
+      <span class="eyebrow">常用工具</span>
+      <div class="tag-row">
+        <span class="tag">Unity</span>
+        <span class="tag">VSCode</span>
+        <span class="tag">Claude Code</span>
+        <span class="tag">XMind</span>
+        <span class="tag">Draw.io</span>
+        <span class="tag">Excel 数值模型</span>
+        <span class="tag">Steam Input</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SKILLS ============ -->
+<section class="skills" id="skills">
+  <div class="container">
+    <span class="eyebrow reveal">能力</span>
+    <h2 class="reveal">手上的牌</h2>
+    <p class="skills-sub reveal">从系统设计到落地实现，覆盖设计到工程的完整链路。</p>
+    <div class="skill-grid">
+      <div class="skill-cell reveal">
+        <h3>系统 / 数值设计</h3>
+        <ul>
+          <li>卡牌数值与养成曲线</li>
+          <li>Roguelite 局内成长框架</li>
+          <li>抽卡 / 集邮 Pity 机制</li>
+        </ul>
+      </div>
+      <div class="skill-cell reveal">
+        <h3>叙事 / 关卡</h3>
+        <ul>
+          <li>分支路线图设计</li>
+          <li>AVG 存档与状态机</li>
+          <li>小游戏机制设计文档</li>
+        </ul>
+      </div>
+      <div class="skill-cell reveal">
+        <h3>工程实现</h3>
+        <ul>
+          <li>Unity 前后端开发</li>
+          <li>跨平台输入 / 震动适配</li>
+          <li>多语言本地化流水线</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PROJECTS ============ -->
+<section class="projects" id="projects">
+  <div class="container">
+    <span class="eyebrow reveal">作品</span>
+    <h2 class="reveal">三张牌</h2>
+    <p class="projects-sub reveal">点击 / 悬停翻面查看设计要点 —— 内容为示例，请替换为你的真实项目描述。</p>
+
+    <div class="hand">
+      <!-- CARD 1 -->
+      <div class="card reveal" tabindex="0">
+        <div class="card-inner">
+          <div class="card-face card-front">
+            <div class="card-corner"><span class="rank">01</span><span class="suit">密</span></div>
+            <div class="card-mid">
+              <h3>谍战 AVG<br>二战背景</h3>
+              <p class="card-tagline">分支叙事 · 双模式存档</p>
+            </div>
+            <div class="card-hint">TAP / HOVER</div>
+          </div>
+          <div class="card-face card-back">
+            <h4>谍战 AVG</h4>
+            <p><!-- [替换] 项目细节 -->负责第二章分支路线图设计（XMind / Draw.io 多方案实验）、震动反馈系统工程文档、Normal / Hard 双模式存档结构，以及六语言本地化表格产出。</p>
+            <div class="tag-row">
+              <span class="tag">叙事设计</span>
+              <span class="tag">存档系统</span>
+              <span class="tag">本地化</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD 2 -->
+      <div class="card reveal" tabindex="0">
+        <div class="card-inner">
+          <div class="card-face card-front">
+            <div class="card-corner"><span class="rank">02</span><span class="suit">侠</span></div>
+            <div class="card-mid">
+              <h3>群侠斗牌传<br>金庸牌</h3>
+              <p class="card-tagline">卡牌养成 · 集邮系统</p>
+            </div>
+            <div class="card-hint">TAP / HOVER</div>
+          </div>
+          <div class="card-face card-back">
+            <h4>群侠斗牌传</h4>
+            <p><!-- [替换] 项目细节 -->为斗地主类卡牌游戏设计集邮收集系统：数值曲线、Pity 保底机制、UI 原型迭代，并自审输出正式设计文档。</p>
+            <div class="tag-row">
+              <span class="tag">数值设计</span>
+              <span class="tag">养成系统</span>
+              <span class="tag">UI 原型</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD 3 -->
+      <div class="card reveal" tabindex="0">
+        <div class="card-inner">
+          <div class="card-face card-front">
+            <div class="card-corner"><span class="rank">03</span><span class="suit">局</span></div>
+            <div class="card-mid">
+              <h3>Roguelite<br>麻将实验</h3>
+              <p class="card-tagline">牌型算法 · 元素反应</p>
+            </div>
+            <div class="card-hint">TAP / HOVER</div>
+          </div>
+          <div class="card-face card-back">
+            <h4>Roguelite 麻将概念</h4>
+            <p><!-- [替换] 项目细节 -->基于日麻 Unity 代码库，融合 Slay the Spire 构筑、麻将牌型算分与元素反应机制的单机构筑玩法，四层系统架构已确定，细节设计推进中。</p>
+            <div class="tag-row">
+              <span class="tag">构筑玩法</span>
+              <span class="tag">规则设计</span>
+              <span class="tag">Unity</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CONTACT ============ -->
+<section class="contact" id="contact">
+  <div class="container">
+    <span class="eyebrow reveal">联系</span>
+    <h2 class="reveal">开一局？</h2>
+    <p class="reveal"><!-- [替换] 一句邀请合作/交流的话 -->如果你在做类似方向的项目，或者想聊聊设计，欢迎联系。</p>
+    <div class="contact-links reveal">
+      <!-- [替换] 改成你的真实链接 -->
+      <a class="btn primary" href="https://github.com/你的用户名" target="_blank" rel="noopener">GitHub ↗</a>
+      <a class="btn ghost" href="mailto:you@example.com">发邮件</a>
+    </div>
+  </div>
+</section>
+
+<footer>© 2026 Seenlee · Built with plain HTML/CSS/JS</footer>
+
+<script>
+  // 导航栏滚动高亮（IntersectionObserver）
+  const sections = document.querySelectorAll('section[id]');
+  const navLinks = document.querySelectorAll('nav.links a[data-nav]');
+  const linkFor = id => document.querySelector(`nav.links a[href="#${id}"]`);
+
+  const navObserver = new IntersectionObserver((entries)=>{
+    entries.forEach(entry=>{
+      if(entry.isIntersecting){
+        navLinks.forEach(l=>l.classList.remove('active'));
+        const link = linkFor(entry.target.id);
+        if(link) link.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-45% 0px -50% 0px', threshold: 0 });
+  sections.forEach(s=>navObserver.observe(s));
+
+  // 滚动进入动画
+  const revealObserver = new IntersectionObserver((entries)=>{
+    entries.forEach(entry=>{
+      if(entry.isIntersecting){
+        entry.target.classList.add('in');
+        revealObserver.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.15 });
+  document.querySelectorAll('.reveal').forEach(el=>revealObserver.observe(el));
+
+  // 移动端菜单
+  const navToggle = document.getElementById('navToggle');
+  const navLinksEl = document.getElementById('navLinks');
+  navToggle.addEventListener('click', ()=>{
+    navLinksEl.classList.toggle('open');
+  });
+  navLinksEl.querySelectorAll('a').forEach(a=>{
+    a.addEventListener('click', ()=>navLinksEl.classList.remove('open'));
+  });
+
+  // 触屏设备：点击翻牌（因为没有 hover）
+  document.querySelectorAll('.card').forEach(card=>{
+    card.addEventListener('click', ()=>{
+      if(matchMedia('(hover: none)').matches){
+        card.classList.toggle('flipped');
+      }
+    });
+  });
+</script>
+
+</body>
+</html>
